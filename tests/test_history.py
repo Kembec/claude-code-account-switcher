@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -310,6 +311,23 @@ def test_purge_clears_vault(sb: HistSandbox) -> None:
     check(left == [], "no saved refresh token is left in the vault")
 
 
+def test_login_same_account_warns(sb: HistSandbox) -> None:
+    section("a login that lands on another slot's account says so")
+    n = re.search(r"slot(\d+) created", sb.run("add").stdout).group(1)
+    taken = sb.history(1)["current"]["email"]
+    r = sb.run("login", n, FAKE_LOGIN="D:" + taken.upper())
+    check(r.returncode == 0 and "same account as slot1" in r.stderr,
+          "login warns, whatever the case of the email")
+    check(f"ccp login {n}" in r.stderr, "and says how to redo it")
+    check(f"same account as slot{n}" in sb.run("ls").stdout, "ls marks both slots")
+    r = sb.run("login", n)
+    check(r.returncode == 0 and "same account" not in r.stderr,
+          "an aborted login authorized nothing: no warning")
+    r = sb.run("login", n, FAKE_LOGIN="E:e@example.com")
+    check(r.returncode == 0 and "same account" not in r.stderr, "a distinct account: no warning")
+    check("same account" not in sb.run("ls").stdout, "and ls drops the mark")
+
+
 def main() -> int:
     print(f"ccp history tests · {sys.platform} · python {sys.version.split()[0]}")
     sb = HistSandbox()
@@ -329,6 +347,7 @@ def main() -> int:
         test_login_runs_on_empty_store(sb)
         test_live_login_archives_freshest(sb)
         test_purge_clears_vault(sb)
+        test_login_same_account_warns(sb)
     finally:
         sb.stop()
     print(f"\n{t.passed} passed, {t.failed} failed")

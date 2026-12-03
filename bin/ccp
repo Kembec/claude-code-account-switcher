@@ -336,6 +336,18 @@ def account_of(n: int) -> str:
     return f"{email} ({org})" if org else email
 
 
+def email_of(n: int) -> str:
+    oa = read_json(slot_dir(n) / ".claude.json").get("oauthAccount") or {}
+    return (oa.get("emailAddress") or "").strip().lower()
+
+
+def same_account(n: int) -> list[int]:
+    """Other slots holding n's account. A browser still signed in to another account
+    authorizes that one, and the slot silently becomes a copy of another slot."""
+    e = email_of(n)
+    return [m for m in slots() if m != n and e and email_of(m) == e]
+
+
 def resolve(token: str) -> int:
     """Accept `2`, `slot2`, or the email (or a prefix) of the slot's account."""
     ns = slots()
@@ -532,6 +544,9 @@ def cmd_ls(_a: list[str]) -> None:
         else:
             state = f"{C['d']}parked{C['0']}" if parked else f"{C['y']}no login yet{C['0']}"
             cred = f"{C['d']}parked{C['0']}     " if parked else f"{C['y']}-{C['0']}          "
+        dup = same_account(n)
+        if dup:
+            state += f" {C['y']}same account as {', '.join(f'slot{m}' for m in dup)}{C['0']}"
         mark = f"{C['g']}>{C['0']}" if n == lv else " "
         print(f"{mark} {C['c']}slot{n:<3}{C['0']} {account_of(n):<36} {cred} {state}")
     print(f"\n{C['d']}`ccp swap <n>` switches the account for EVERY open session · "
