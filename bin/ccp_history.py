@@ -378,6 +378,19 @@ def cmd_login(core, args: list[str]) -> None:
         core.die(f"{r.detail} - login not started")
 
 
+def _warn_same_account(core, n: int) -> None:
+    """Said only after a login that completed: an aborted one authorized nothing."""
+    dup = core.same_account(n)
+    if not dup:
+        return
+    C = core.C
+    others = ", ".join(f"slot{m}" for m in dup)
+    print(f"{C['y']}! slot{n} now holds the same account as {others}: the browser "
+          f"authorized {core.email_of(n)}.{C['0']}\n  If you meant another account, sign "
+          f"out of claude.ai or use a private window, then `ccp login {n}` again; "
+          f"`ccp use {n} <account>` brings back the one it had.", file=sys.stderr)
+
+
 def _login_locked(core, hist: History, n: int) -> None:
     C = core.C
     core.sync(n, quiet=True)
@@ -396,15 +409,10 @@ def _login_locked(core, hist: History, n: int) -> None:
     if not core.valid_blob(core.slot_store(n).read()):
         core.die(f"slot{n} still has no credential - the login did not complete")
     print(f"{C['g']}OK{C['0']} slot{n} · {core.account_of(n)}")
-    dup = core.same_account(n)
-    if dup:
-        others = ", ".join(f"slot{m}" for m in dup)
-        print(f"{C['y']}! slot{n} now holds the same account as {others}: the browser "
-              f"authorized {core.email_of(n)}.{C['0']}\n  If you meant another account, sign "
-              f"out of claude.ai or use a private window, then `ccp login {n}` again; "
-              f"`ccp use {n} <account>` brings back the one it had.", file=sys.stderr)
     if n != lv:
         print(f"  to use it in your open sessions: {C['c']}ccp swap {n}{C['0']}")
+        if not put_back:
+            _warn_same_account(core, n)
         return
     if put_back:  # no new login: the live store stays as the open sessions left it
         return
@@ -419,3 +427,4 @@ def _login_locked(core, hist: History, n: int) -> None:
     core.copy_cred(core.slot_store(n), core.live_store(), f"refreshing live from slot{n}")
     core.load_identity(n)
     print(f"{C['d']}  slot{n} was live -> live credential updated{C['0']}")
+    _warn_same_account(core, n)

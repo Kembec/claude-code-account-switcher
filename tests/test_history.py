@@ -320,6 +320,9 @@ def test_login_same_account_warns(sb: HistSandbox) -> None:
           "login warns, whatever the case of the email")
     check(f"ccp login {n}" in r.stderr, "and says how to redo it")
     check(f"same account as slot{n}" in sb.run("ls").stdout, "ls marks both slots")
+    r = sb.run("login", n)
+    check(r.returncode == 0 and "same account" not in r.stderr,
+          "an aborted login authorized nothing: no warning")
     r = sb.run("login", n, FAKE_LOGIN="E:e@example.com")
     check(r.returncode == 0 and "same account" not in r.stderr, "a distinct account: no warning")
     check("same account" not in sb.run("ls").stdout, "and ls drops the mark")
